@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jaga Suhu - Tantangan Jam 11 - 3 Sore</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka untuk nuansa kartun kasual yang rapi -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        /* Animasi Karakter & Alat */
+        @keyframes spin-fast {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .fan-spinning {
+            animation: spin-fast 0.35s linear infinite;
+        }
+
+        @keyframes shiver {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            25% { transform: translateX(-3px) rotate(-1.5deg); }
+            50% { transform: translateX(3px) rotate(1.5deg); }
+            75% { transform: translateX(-2px) rotate(-1deg); }
+        }
+        .char-shiver {
+            animation: shiver 0.18s infinite;
+        }
+
+        @keyframes pant {
+            0%, 100% { transform: scaleY(1) translateY(0); }
+            50% { transform: scaleY(0.96) translateY(3px); }
+        }
+        .char-pant {
+            animation: pant 0.6s ease-in-out infinite;
+        }
+
+        @keyframes float-idle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+        .char-idle {
+            animation: float-idle 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-danger {
+            0%, 100% { box-shadow: inset 0 0 0px rgba(239, 68, 68, 0); }
+            50% { box-shadow: inset 0 0 35px rgba(239, 68, 68, 0.45); }
+        }
+        .danger-vignette-hot {
+            animation: pulse-danger 0.8s infinite;
+        }
+
+        @keyframes pulse-cold {
+            0%, 100% { box-shadow: inset 0 0 0px rgba(59, 130, 246, 0); }
+            50% { box-shadow: inset 0 0 35px rgba(59, 130, 246, 0.5); }
+        }
+        .danger-vignette-cold {
+            animation: pulse-cold 0.8s infinite;
+        }
+
+        @keyframes pop-up {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-40px) scale(1.2); }
+        }
+        .floating-feedback {
+            animation: pop-up 0.9s ease-out forwards;
+            pointer-events: none;
+        }
+
+        /* Custom Button Press */
+        .game-btn {
+            transition: all 0.1s ease;
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.2) !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-800 min-h-screen flex flex-col items-center justify-center p-2 sm:p-4">
+
+    <!-- Container Utama -->
+    <div id="game-wrapper" class="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-slate-800 flex flex-col">
+        
+        <!-- Vignette Peringatan Kritis -->
+        <div id="danger-overlay" class="pointer-events-none absolute inset-0 z-20 transition-all duration-300"></div>
+
+        <!-- HEADER: Informasi Hari, Jam, Skor & Sensitivitas -->
+        <header class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 z-10">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-900 font-bold px-3 py-1 rounded-xl text-sm sm:text-base shadow">
+                    HARI <span id="ui-day">1</span>
+                </div>
+                <div class="bg-slate-700 px-3 py-1 rounded-xl flex items-center gap-1.5 border border-slate-600">
+                    <span class="text-amber-400 text-sm">🕒</span>
+                    <span id="ui-clock" class="font-bold tracking-wider text-base sm:text-lg text-amber-300">11:00</span>
+                    <span class="text-xs text-slate-400">/ 15:00</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Sensitivitas</div>
+                    <div id="ui-sensitivity" class="text-xs sm:text-sm font-bold text-rose-400">1.0x (Normal)</div>
+                </div>
+                <div class="bg-emerald-600 px-3 py-1 rounded-xl text-right shadow">
+                    <div class="text-[10px] uppercase tracking-wider text-emerald-100">Skor</div>
+                    <div id="ui-score" class="font-bold text-sm sm:text-base leading-none">0</div>
+                </div>
+                <button id="btn-mute" title="Suara ON/OFF" class="p-2 bg-slate-700 hover:bg-slate-600 rounded-xl text-sm transition">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- BAR PROGRESS JAM (11:00 -> 15:00) -->
+        <div class="w-full bg-slate-700 h-2.5 relative">
+            <div id="ui-time-bar" class="bg-gradient-to-r from-amber-400 via-orange-500 to-indigo-400 h-full transition-all duration-100" style="width: 0%;"></div>
+        </div>
+
+        <!-- AREA VISUAL UTAMA: Ruangan, Cuaca, Karakter & Termometer -->
+        <main id="room-bg" class="relative flex-1 min-h-[290px] sm:min-h-[330px] bg-gradient-to-b from-sky-200 to-amber-50 p-4 flex flex-col justify-between transition-colors duration-700 overflow-hidden">
+            
+            <!-- Banner Status Cuaca & Event -->
+            <div class="flex justify-between items-start z-10 gap-2">
+                <div id="weather-badge" class="bg-white/90 backdrop-blur-sm border-2 border-slate-200 px-3 py-1.5 rounded-2xl shadow-sm flex items-center gap-2">
+                    <span id="weather-icon" class="text-xl">☀️</span>
+                    <div>
+                        <div id="weather-title" class="text-xs sm:text-sm font-bold text-slate-800 leading-tight">Pagi Menjelang Siang</div>
+                        <div id="weather-desc" class="text-[11px] text-slate-500 leading-tight">Suhu mulai merangkak naik</div>
+                    </div>
+                </div>
+
+                <!-- Indikator Stamina / Nyawa Kenyamanan -->
+                <div class="bg-white/90 backdrop-blur-sm border-2 border-slate-200 px-3 py-1.5 rounded-2xl shadow-sm w-36 sm:w-44">
+                    <div class="flex justify-between items-center text-xs font-bold mb-1">
+                        <span class="text-slate-600">❤️ Kenyamanan</span>
+                        <span id="ui-comfort-text" class="text-emerald-600">100%</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                        <div id="ui-comfort-bar" class="bg-emerald-500 h-full transition-all duration-150" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visual Alat di Ruangan (AC di atas, Kipas di samping, Heater di bawah) -->
+            <div class="absolute inset-x-4 top-20 flex justify-between items-center pointer-events-none opacity-90">
+                <!-- Unit AC Dinding -->
+                <div id="visual-ac" class="bg-slate-100 border-2 border-slate-300 rounded-xl p-2 w-24 sm:w-28 shadow-md transition-all duration-300 opacity-50">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] font-bold text-slate-500">AC TURBO</span>
+                        <span id="ac-led" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    </div>
+                    <div class="h-1.5 bg-slate-300 rounded-full mb-1"></div>
+                    <div id="ac-wind" class="hidden text-center text-xs text-cyan-500 font-bold tracking-widest animate-pulse">❄️ ❄️ ❄️</div>
+                </div>
+
+                <!-- Unit Kipas Angin -->
+                <div id="visual-fan" class="bg-slate-100 border-2 border-slate-300 rounded-full p-2 w-16 h-16 sm:w-20 sm:h-20 shadow-md flex items-center justify-center transition-all duration-300 opacity-50">
+                    <svg id="fan-blades" class="w-12 h-12 text-sky-600" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0-8.5c2.2 0 3.5 1.8 2.8 4.2-.4 1.4-1.3 2.5-2.1 3.2.8.2 1.7.7 2.4 1.5 1.7-1.2 3.8-1.3 5.1.3 1.3 1.6.6 3.7-1.5 4.5-1.4.5-2.8.4-3.9.1-.3.8-.9 1.6-1.8 2.1.7 1.9 0 3.9-2 4.3-2 .4-3.6-1.1-3.4-3.3.1-1.5.8-2.7 1.6-3.5-.8-.3-1.6-.9-2.2-1.8-1.8 1-3.9.8-5-1-1.1-1.8-.1-3.8 2.1-4.3 1.4-.3 2.8 0 3.8.5.4-.8 1.1-1.5 2.1-1.9-.5-2 .5-3.9 2.5-3.9z"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- TENGAH: Karakter Utama & Termometer -->
+            <div class="relative flex items-center justify-center my-auto pt-6 z-10 gap-4 sm:gap-8">
+                
+                <!-- Container Floating Feedback (+ / -) -->
+                <div id="feedback-anchor" class="relative flex flex-col items-center">
+                    
+                    <!-- Status Bubble Karakter -->
+                    <div id="char-bubble" class="mb-2 bg-white border-2 border-slate-800 px-3 py-1 rounded-2xl text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap transition-all">
+                        😌 Suhu pas banget!
+                    </div>
+
+                    <!-- SVG Karakter Kartun Ekspresif -->
+                    <div id="character-container" class="relative w-32 h-32 sm:w-36 sm:h-36 char-idle transition-transform">
+                        <svg id="char-svg" viewBox="0 0 160 160" class="w-full h-full drop-shadow-md">
+                            <!-- Aura Panas / Dingin -->
+                            <circle id="char-aura" cx="80" cy="85" r="65" fill="rgba(16, 185, 129, 0.15)" class="transition-colors duration-300"/>
+                            
+                            <!-- Badan / Baju -->
+                            <path d="M40 148 C40 118, 120 118, 120 148 Z" fill="#3B82F6" stroke="#1E293B" stroke-width="4"/>
+                            <!-- Kerah -->
+                            <path d="M68 122 L80 134 L92 122" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+
+                            <!-- Kepala -->
+                            <circle id="char-head" cx="80" cy="78" r="42" fill="#FDE68A" stroke="#1E293B" stroke-width="4" class="transition-colors duration-300"/>
+                            
+                            <!-- Rambut -->
+                            <path d="M38 72 C36 38, 124 38, 122 72 C115 52, 95 48, 80 54 C65 48, 45 52, 38 72 Z" fill="#1E293B"/>
+
+                            <!-- Pipi Merona / Biru -->
+                            <ellipse id="cheek-left" cx="56" cy="86" rx="7" ry="4" fill="#F87171" opacity="0.4"/>
+                            <ellipse id="cheek-right" cx="104" cy="86" rx="7" ry="4" fill="#F87171" opacity="0.4"/>
+
+                            <!-- Mata Kiri & Kanan -->
+                            <g id="eyes-normal">
+                                <circle cx="64" cy="74" r="4.5" fill="#1E293B"/>
+                                <circle cx="96" cy="74" r="4.5" fill="#1E293B"/>
+                                <circle cx="65.5" cy="72.5" r="1.5" fill="#FFFFFF"/>
+                                <circle cx="97.5" cy="72.5" r="1.5" fill="#FFFFFF"/>
+                            </g>
+                            <g id="eyes-stressed" class="hidden">
+                                <path d="M58 70 L69 75 L58 79" fill="none" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M102 70 L91 75 L102 79" fill="none" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </g>
+
+                            <!-- Alis -->
+                            <path id="brow-left" d="M56 64 Q64 60 71 64" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+                            <path id="brow-right" d="M89 64 Q96 60 104 64" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+
+                            <!-- Mulut -->
+                            <path id="char-mouth" d="M68 92 Q80 104 92 92" fill="none" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round"/>
+
+                            <!-- Efek Keringat (Muncul saat panas) -->
+                            <g id="fx-sweat" class="hidden">
+                                <path d="M114 54 C114 54, 120 63, 114 67 C108 63, 114 54, 114 54 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="1.5"/>
+                                <path d="M44 62 C44 62, 49 70, 44 73 C39 70, 44 62, 44 62 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="1.5"/>
+                            </g>
+
+                            <!-- Efek Menggigil / Es (Muncul saat dingin) -->
+                            <g id="fx-cold" class="hidden">
+                                <text x="32" y="55" font-size="16">❄️</text>
+                                <text x="112" y="58" font-size="14">🥶</text>
+                            </g>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- TERMOMETER VISUAL -->
+                <div class="bg-white/95 border-2 border-slate-800 rounded-2xl p-2.5 sm:p-3 shadow-lg flex flex-col items-center w-24 sm:w-28">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Suhu Tubuh</div>
+                    <div id="ui-temp-value" class="text-xl sm:text-2xl font-bold text-emerald-600 mb-2">24.0°C</div>
+                    
+                    <!-- Batang Termometer -->
+                    <div class="relative w-6 h-32 bg-slate-200 rounded-full border-2 border-slate-700 overflow-hidden flex flex-col justify-end p-0.5">
+                        <!-- Penanda Zona Aman (22°C - 26°C dari rentang 10°C - 45°C) -->
+                        <!-- (22-10)/35 = 34.3% dari bawah, (26-22)/35 = 11.4% tinggi -->
+                        <div class="absolute inset-x-0 bg-emerald-400/40 border-y border-emerald-600 z-10 pointer-events-none" style="bottom: 34.3%; height: 11.4%;"></div>
+                        
+                        <!-- Cairan Termometer -->
+                        <div id="ui-temp-fill" class="w-full bg-emerald-500 rounded-full transition-all duration-100" style="height: 40%;"></div>
+                    </div>
+                    <div class="flex justify-between w-full text-[9px] font-bold text-slate-500 mt-1.5 px-0.5">
+                        <span class="text-blue-600">14°</span>
+                        <span class="text-emerald-600">24°</span>
+                        <span class="text-red-600">38°</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Indikator Laju Perubahan Suhu (Net Rate) -->
+            <div class="flex justify-center mt-2 z-10">
+                <div id="net-rate-pill" class="bg-slate-800/85 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-2 shadow">
+                    <span>Laju Suhu:</span>
+                    <span id="ui-net-rate" class="font-bold text-emerald-300">Stabil (0.0°/dtk)</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- PANEL KONTROL: Tombol Klik-Klik Pendingin & Penghangat -->
+        <section class="bg-slate-100 border-t-4 border-slate-800 p-3 sm:p-4 z-10">
+            
+            <div class="flex justify-between items-center mb-2.5">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Panel Kontrol Alat</span>
+                <button id="btn-off-all" class="game-btn bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-[0_3px_0_#1e293b] flex items-center gap-1">
+                    <span>🛑</span> Matikan Semua Alat
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                
+                <!-- KOLOM KIRI: PENDINGIN -->
+                <div class="bg-sky-100/80 border-2 border-sky-300 rounded-2xl p-2.5">
+                    <div class="text-xs font-bold text-sky-800 mb-2 flex items-center justify-between">
+                        <span>❄️ PENDINGIN</span>
+                        <span class="text-[10px] font-normal text-sky-600">Turunkan Suhu</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <!-- Kipas Angin (Toggle) -->
+                        <button id="btn-fan" class="game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-white border-2 border-sky-400 text-slate-700 shadow-[0_3px_0_#38bdf8]">
+                            <span class="text-xl mb-0.5">🌀</span>
+                            <span class="text-xs font-bold leading-tight">Kipas</span>
+                            <span id="status-fan" class="text-[10px] font-bold text-slate-400 mt-0.5">OFF</span>
+                        </button>
+
+                        <!-- AC (Toggle) -->
+                        <button id="btn-ac" class="game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-white border-2 border-blue-500 text-slate-700 shadow-[0_3px_0_#3b82f6]">
+                            <span class="text-xl mb-0.5">❄️</span>
+                            <span class="text-xs font-bold leading-tight">AC</span>
+                            <span id="status-ac" class="text-[10px] font-bold text-slate-400 mt-0.5">OFF</span>
+                        </button>
+
+                        <!-- Es Batu (Instan + Cooldown) -->
+                        <button id="btn-ice" class="game-btn relative overflow-hidden flex flex-col items-center justify-center p-2 rounded-xl bg-cyan-500 border-2 border-cyan-700 text-white shadow-[0_3px_0_#0e7490] disabled:opacity-60 disabled:cursor-not-allowed">
+                            <span class="text-xl mb-0.5">🧊</span>
+                            <span class="text-xs font-bold leading-tight">Es Batu</span>
+                            <span id="status-ice" class="text-[10px] font-bold text-cyan-100 mt-0.5">-3.5°C</span>
+                            <div id="cd-ice" class="absolute inset-0 bg-slate-900/60 hidden items-center justify-center text-xs font-bold text-white">4s</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KOLOM KANAN: PENGHANGAT -->
+                <div class="bg-orange-100/80 border-2 border-orange-300 rounded-2xl p-2.5">
+                    <div class="text-xs font-bold text-orange-800 mb-2 flex items-center justify-between">
+                        <span>🔥 PENGHANGAT</span>
+                        <span class="text-[10px] font-normal text-orange-600">Naikkan Suhu</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <!-- Heater (Toggle) -->
+                        <button id="btn-heater" class="game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-white border-2 border-orange-400 text-slate-700 shadow-[0_3px_0_#fb923c]">
+                            <span class="text-xl mb-0.5">♨️</span>
+                            <span class="text-xs font-bold leading-tight">Heater</span>
+                            <span id="status-heater" class="text-[10px] font-bold text-slate-400 mt-0.5">OFF</span>
+                        </button>
+
+                        <!-- Air Hangat (Instan + Cooldown) -->
+                        <button id="btn-warm" class="game-btn relative overflow-hidden flex flex-col items-center justify-center p-2 rounded-xl bg-amber-500 border-2 border-amber-700 text-white shadow-[0_3px_0_#b45309] disabled:opacity-60 disabled:cursor-not-allowed">
+                            <span class="text-xl mb-0.5">☕</span>
+                            <span class="text-xs font-bold leading-tight">Air Hangat</span>
+                            <span id="status-warm" class="text-[10px] font-bold text-amber-100 mt-0.5">+3.5°C</span>
+                            <div id="cd-warm" class="absolute inset-0 bg-slate-900/60 hidden items-center justify-center text-xs font-bold text-white">4s</div>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- MODAL OVERLAY: Mulai, Transisi Hari, dan Game Over -->
+        <div id="modal-overlay" class="absolute inset-0 bg-slate-900/85 backdrop-blur-sm z-30 flex items-center justify-center p-4">
+            <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+                <div id="modal-emoji" class="text-5xl mb-3">🌡️</div>
+                <h1 id="modal-title" class="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Jaga Suhu!</h1>
+                <p id="modal-desc" class="text-sm text-slate-600 mb-5 leading-relaxed">
+                    Bertahanlah dari jam <strong>11:00 sampai 15:00</strong> setiap hari! Jaga suhu tubuh tetap di zona nyaman (<span class="text-emerald-600 font-bold">22°C – 26°C</span>).<br><br>
+                    Semakin tinggi harinya, waktu berjalan makin cepat dan perubahan suhu makin <strong>ekstrem & sensitif</strong>!
+                </p>
+
+                <!-- Kotak Ringkasan Statistik (Muncul saat Game Over / Ganti Hari) -->
+                <div id="modal-stats" class="hidden bg-slate-100 rounded-2xl p-3 mb-5 border-2 border-slate-200 grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                        <div class="text-xs text-slate-500">Hari Tercapai</div>
+                        <div id="stat-day" class="font-bold text-lg text-slate-800">Hari 1</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-500">Total Skor</div>
+                        <div id="stat-score" class="font-bold text-lg text-emerald-600">0</div>
+                    </div>
+                </div>
+
+                <button id="modal-action-btn" class="game-btn w-full py-3.5 px-6 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-lg rounded-2xl border-2 border-emerald-700 shadow-[0_4px_0_#047857]">
+                    Mulai Hari 1 🚀
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * AUDIO ENGINE (Web Audio API - Tanpa File Eksternal)
+         */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (slideFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                }
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+
+            clickToggle(isOn) {
+                this.playTone(isOn ? 520 : 340, 'sine', 0.12, 0.15, isOn ? 680 : 260);
+            }
+
+            iceSplash() {
+                this.playTone(880, 'triangle', 0.25, 0.18, 420);
+            }
+
+            warmSip() {
+                this.playTone(320, 'sine', 0.3, 0.18, 580);
+            }
+
+            warningBeep() {
+                this.playTone(740, 'sawtooth', 0.08, 0.07);
+            }
+
+            dayComplete() {
+                this.playTone(523.25, 'triangle', 0.15, 0.2);
+                setTimeout(() => this.playTone(659.25, 'triangle', 0.15, 0.2), 120);
+                setTimeout(() => this.playTone(783.99, 'triangle', 0.3, 0.2), 240);
+            }
+
+            gameOver() {
+                this.playTone(300, 'sawtooth', 0.25, 0.2, 220);
+                setTimeout(() => this.playTone(220, 'sawtooth', 0.4, 0.2, 130), 220);
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        /**
+         * KONFIGURASI & STATE GAME
+         */
+        const GAME_CONFIG = {
+            START_HOUR: 11,      // 11:00
+            END_HOUR: 15,        // 15:00 (Total 4 jam game = 240 menit game)
+            MIN_TEMP: 10,
+            MAX_TEMP: 45,
+            CRITICAL_COLD: 14,   // Game Over jika <= 14°C
+            CRITICAL_HOT: 38,    // Game Over jika >= 38°C
+            COMFORT_MIN: 22,     // Batas bawah zona nyaman
+            COMFORT_MAX: 26,     // Batas atas zona nyaman
+            INSTANT_COOLDOWN: 4  // Detik cooldown es batu & air hangat
+        };
+
+        let state = {
+            status: 'MENU', // 'MENU', 'PLAYING', 'DAY_CLEAR', 'GAMEOVER'
+            day: 1,
+            score: 0,
+            gameMinutes: 0, // 0 sampai 240 (0 = 11:00, 240 = 15:00)
+            temp: 24.0,
+            comfort: 100,   // 0 sampai 100
+            
+            // Status Alat
+            fanOn: false,
+            acOn: false,
+            heaterOn: false,
+            iceCooldown: 0,
+            warmCooldown: 0,
+
+            // Cuaca Dinamis
+            weatherMode: 'WARMING',
+            weatherSpike: 0,
+            spikeTimer: 0,
+            warningTimer: 0
+        };
+
+        // Referensi Elemen DOM
+        const el = {
+            uiDay: document.getElementById('ui-day'),
+            uiClock: document.getElementById('ui-clock'),
+            uiSensitivity: document.getElementById('ui-sensitivity'),
+            uiScore: document.getElementById('ui-score'),
+            uiTimeBar: document.getElementById('ui-time-bar'),
+            uiComfortText: document.getElementById('ui-comfort-text'),
+            uiComfortBar: document.getElementById('ui-comfort-bar'),
+            uiTempValue: document.getElementById('ui-temp-value'),
+            uiTempFill: document.getElementById('ui-temp-fill'),
+            uiNetRate: document.getElementById('ui-net-rate'),
+            
+            roomBg: document.getElementById('room-bg'),
+            dangerOverlay: document.getElementById('danger-overlay'),
+            weatherIcon: document.getElementById('weather-icon'),
+            weatherTitle: document.getElementById('weather-title'),
+            weatherDesc: document.getElementById('weather-desc'),
+            
+            visualAc: document.getElementById('visual-ac'),
+            acLed: document.getElementById('ac-led'),
+            acWind: document.getElementById('ac-wind'),
+            visualFan: document.getElementById('visual-fan'),
+            fanBlades: document.getElementById('fan-blades'),
+
+            charContainer: document.getElementById('character-container'),
+            charBubble: document.getElementById('char-bubble'),
+            charAura: document.getElementById('char-aura'),
+            charHead: document.getElementById('char-head'),
+            cheekLeft: document.getElementById('cheek-left'),
+            cheekRight: document.getElementById('cheek-right'),
+            eyesNormal: document.getElementById('eyes-normal'),
+            eyesStressed: document.getElementById('eyes-stressed'),
+            browLeft: document.getElementById('brow-left'),
+            browRight: document.getElementById('brow-right'),
+            charMouth: document.getElementById('char-mouth'),
+            fxSweat: document.getElementById('fx-sweat'),
+            fxCold: document.getElementById('fx-cold'),
+            feedbackAnchor: document.getElementById('feedback-anchor'),
+
+            btnFan: document.getElementById('btn-fan'),
+            statusFan: document.getElementById('status-fan'),
+            btnAc: document.getElementById('btn-ac'),
+            statusAc: document.getElementById('status-ac'),
+            btnIce: document.getElementById('btn-ice'),
+            cdIce: document.getElementById('cd-ice'),
+            btnHeater: document.getElementById('btn-heater'),
+            statusHeater: document.getElementById('status-heater'),
+            btnWarm: document.getElementById('btn-warm'),
+            cdWarm: document.getElementById('cd-warm'),
+            btnOffAll: document.getElementById('btn-off-all'),
+            btnMute: document.getElementById('btn-mute'),
+
+            modalOverlay: document.getElementById('modal-overlay'),
+            modalEmoji: document.getElementById('modal-emoji'),
+            modalTitle: document.getElementById('modal-title'),
+            modalDesc: document.getElementById('modal-desc'),
+            modalStats: document.getElementById('modal-stats'),
+            statDay: document.getElementById('stat-day'),
+            statScore: document.getElementById('stat-score'),
+            modalActionBtn: document.getElementById('modal-action-btn')
+        };
+
+        /**
+         * KALKULASI SKALA KESULITAN HARIAN
+         */
+        function getDayModifiers(day) {
+            // Hari 1: 1 hari (240 menit game) selesai dalam ~24 detik dunia nyata (10 menit game/detik)
+            // Tiap hari bertambah cepat +18%
+            const timeSpeed = 10 * (1 + (day - 1) * 0.18);
+            
+            // Sensitivitas perubahan suhu meningkat drastis tiap hari (+32% per hari)
+            const tempSensitivity = 1 + (day - 1) * 0.32;
+
+            return { timeSpeed, tempSensitivity };
+        }
+
+        /**
+         * EFEK POP-UP TEKS DI ATAS KARAKTER
+         */
+        function spawnFeedback(text, colorClass) {
+            const badge = document.createElement('div');
+            badge.className = `floating-feedback absolute -top-4 font-bold text-sm sm:text-base px-2.5 py-0.5 rounded-full bg-white/90 shadow border border-slate-200 ${colorClass}`;
+            badge.textContent = text;
+            el.feedbackAnchor.appendChild(badge);
+            setTimeout(() => badge.remove(), 900);
+        }
+
+        /**
+         * KONTROL ALAT PEMAIN
+         */
+        function toggleFan() {
+            if (state.status !== 'PLAYING') return;
+            state.fanOn = !state.fanOn;
+            sfx.clickToggle(state.fanOn);
+            updateToolUI();
+        }
+
+        function toggleAc() {
+            if (state.status !== 'PLAYING') return;
+            state.acOn = !state.acOn;
+            sfx.clickToggle(state.acOn);
+            updateToolUI();
+        }
+
+        function toggleHeater() {
+            if (state.status !== 'PLAYING') return;
+            state.heaterOn = !state.heaterOn;
+            sfx.clickToggle(state.heaterOn);
+            updateToolUI();
+        }
+
+        function turnOffAllTools() {
+            if (state.status !== 'PLAYING') return;
+            if (state.fanOn || state.acOn || state.heaterOn) {
+                state.fanOn = false;
+                state.acOn = false;
+                state.heaterOn = false;
+                sfx.clickToggle(false);
+                spawnFeedback('Semua Alat OFF', 'text-slate-600');
+                updateToolUI();
+            }
+        }
+
+        function useIce() {
+            if (state.status !== 'PLAYING' || state.iceCooldown > 0) return;
+            const { tempSensitivity } = getDayModifiers(state.day);
+            // Efek instan sedikit ikut terskala sensitivitas agar tetap relevan di hari tinggi
+            const drop = 3.5 * (1 + (tempSensitivity - 1) * 0.35);
+            state.temp = Math.max(GAME_CONFIG.MIN_TEMP, state.temp - drop);
+            state.iceCooldown = GAME_CONFIG.INSTANT_COOLDOWN;
+            sfx.iceSplash();
+            spawnFeedback(`-${drop.toFixed(1)}°C 🧊`, 'text-cyan-600');
+            updateToolUI();
+        }
+
+        function useWarmWater() {
+            if (state.status !== 'PLAYING' || state.warmCooldown > 0) return;
+            const { tempSensitivity } = getDayModifiers(state.day);
+            const boost = 3.5 * (1 + (tempSensitivity - 1) * 0.35);
+            state.temp = Math.min(GAME_CONFIG.MAX_TEMP, state.temp + boost);
+            state.warmCooldown = GAME_CONFIG.INSTANT_COOLDOWN;
+            sfx.warmSip();
+            spawnFeedback(`+${boost.toFixed(1)}°C ☕`, 'text-amber-600');
+            updateToolUI();
+        }
+
+        function updateToolUI() {
+            // Kipas
+            if (state.fanOn) {
+                el.btnFan.className = 'game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-sky-500 border-2 border-sky-700 text-white shadow-[0_3px_0_#0369a1]';
+                el.statusFan.textContent = 'ON (-)';
+                el.statusFan.className = 'text-[10px] font-bold text-sky-100 mt-0.5';
+                el.visualFan.classList.remove('opacity-50');
+                el.fanBlades.classList.add('fan-spinning');
+            } else {
+                el.btnFan.className = 'game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-white border-2 border-sky-400 text-slate-700 shadow-[0_3px_0_#38bdf8]';
+                el.statusFan.textContent = 'OFF';
+                el.statusFan.className = 'text-[10px] font-bold text-slate-400 mt-0.5';
+                el.visualFan.classList.add('opacity-50');
+                el.fanBlades.classList.remove('fan-spinning');
+            }
+
+            // AC
+            if (state.acOn) {
+                el.btnAc.className = 'game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-blue-600 border-2 border-blue-800 text-white shadow-[0_3px_0_#1e40af]';
+                el.statusAc.textContent = 'ON (--)';
+                el.statusAc.className = 'text-[10px] font-bold text-blue-100 mt-0.5';
+                el.visualAc.classList.remove('opacity-50');
+                el.acLed.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+                el.acWind.classList.remove('hidden');
+            } else {
+                el.btnAc.className = 'game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-white border-2 border-blue-500 text-slate-700 shadow-[0_3px_0_#3b82f6]';
+                el.statusAc.textContent = 'OFF';
+                el.statusAc.className = 'text-[10px] font-bold text-slate-400 mt-0.5';
+                el.visualAc.classList.add('opacity-50');
+                el.acLed.className = 'w-2 h-2 rounded-full bg-slate-400';
+                el.acWind.classList.add('hidden');
+            }
+
+            // Heater
+            if (state.heaterOn) {
+                el.btnHeater.className = 'game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-orange-500 border-2 border-orange-700 text-white shadow-[0_3px_0_#c2410c]';
+                el.statusHeater.textContent = 'ON (+)';
+                el.statusHeater.className = 'text-[10px] font-bold text-orange-100 mt-0.5';
+            } else {
+                el.btnHeater.className = 'game-btn flex flex-col items-center justify-center p-2 rounded-xl bg-white border-2 border-orange-400 text-slate-700 shadow-[0_3px_0_#fb923c]';
+                el.statusHeater.textContent = 'OFF';
+                el.statusHeater.className = 'text-[10px] font-bold text-slate-400 mt-0.5';
+            }
+
+            // Cooldown Es Batu
+            if (state.iceCooldown > 0) {
+                el.btnIce.disabled = true;
+                el.cdIce.classList.remove('hidden');
+                el.cdIce.classList.add('flex');
+                el.cdIce.textContent = Math.ceil(state.iceCooldown) + 's';
+            } else {
+                el.btnIce.disabled = false;
+                el.cdIce.classList.add('hidden');
+                el.cdIce.classList.remove('flex');
+            }
+
+            // Cooldown Air Hangat
+            if (state.warmCooldown > 0) {
+                el.btnWarm.disabled = true;
+                el.cdWarm.classList.remove('hidden');
+                el.cdWarm.classList.add('flex');
+                el.cdWarm.textContent = Math.ceil(state.warmCooldown) + 's';
+            } else {
+                el.btnWarm.disabled = false;
+                el.cdWarm.classList.add('hidden');
+                el.cdWarm.classList.remove('flex');
+            }
+        }
+
+        /**
+         * LOGIKA CUACA & PERUBAHAN SUHU (11:00 - 15:00)
+         */
+        function evaluateWeather(dt) {
+            const currentHour = GAME_CONFIG.START_HOUR + (state.gameMinutes / 60);
+
+            // Event lonjakan cuaca acak setiap beberapa detik
+            state.spikeTimer -= dt;
+            if (state.spikeTimer <= 0) {
+                state.spikeTimer = 2.5 + Math.random() * 2.5;
+                if (currentHour >= 12 && currentHour < 14) {
+                    // Siang bolong: peluang gelombang panas mendadak
+                    state.weatherSpike = Math.random() < 0.65 ? (1.2 + Math.random() * 1.4) : 0;
+                } else if (currentHour >= 14) {
+                    // Sore (14:00 - 15:00): cuaca labil (angin dingin mendadak atau terik sisa)
+                    const roll = Math.random();
+                    if (roll < 0.55) {
+                        state.weatherSpike = -(1.8 + Math.random() * 1.8); // Angin kencang dingin!
+                    } else if (roll < 0.8) {
+                        state.weatherSpike = 1.2;
+                    } else {
+                        state.weatherSpike = 0;
+                    }
+                } else {
+                    state.weatherSpike = Math.random() < 0.4 ? 0.8 : 0;
+                }
+            }
+
+            let baseEnvDrift = 0;
+
+            if (currentHour < 12) {
+                // 11:00 - 12:00: Panas mulai naik
+                baseEnvDrift = 1.1;
+                el.weatherIcon.textContent = '🌤️';
+                el.weatherTitle.textContent = '11:00 - Menjelang Siang';
+                el.weatherDesc.textContent = state.weatherSpike > 0 ? 'Sinar matahari mulai menyengat!' : 'Suhu ruangan perlahan naik';
+                el.roomBg.className = 'relative flex-1 min-h-[290px] sm:min-h-[330px] bg-gradient-to-b from-sky-200 to-amber-50 p-4 flex flex-col justify-between transition-colors duration-700 overflow-hidden';
+            } else if (currentHour < 14) {
+                // 12:00 - 14:00: Puncak terik matahari
+                baseEnvDrift = 2.1;
+                el.weatherIcon.textContent = state.weatherSpike > 0.8 ? '🔥' : '☀️';
+                el.weatherTitle.textContent = state.weatherSpike > 0.8 ? 'GELOMBANG PANAS!' : 'Terik Siang Bolong';
+                el.weatherDesc.textContent = 'Matahari tepat di atas kepala, panas ekstrem!';
+                el.roomBg.className = 'relative flex-1 min-h-[290px] sm:min-h-[330px] bg-gradient-to-b from-amber-300 via-orange-100 to-amber-100 p-4 flex flex-col justify-between transition-colors duration-700 overflow-hidden';
+            } else {
+                // 14:00 - 15:00: Cuaca berubah-ubah tak terduga (rawan kedinginan kalau lupa matiin AC)
+                baseEnvDrift = -0.6;
+                if (state.weatherSpike < -1.0) {
+                    el.weatherIcon.textContent = '💨';
+                    el.weatherTitle.textContent = 'Angin Sore Kencang!';
+                    el.weatherDesc.textContent = 'Suhu turun drastis! Awas kedinginan!';
+                    el.roomBg.className = 'relative flex-1 min-h-[290px] sm:min-h-[330px] bg-gradient-to-b from-slate-300 via-sky-100 to-blue-50 p-4 flex flex-col justify-between transition-colors duration-700 overflow-hidden';
+                } else {
+                    el.weatherIcon.textContent = '⛅';
+                    el.weatherTitle.textContent = 'Sore Berawan Labil';
+                    el.weatherDesc.textContent = 'Cuaca berubah cepat, pantau terus!';
+                    el.roomBg.className = 'relative flex-1 min-h-[290px] sm:min-h-[330px] bg-gradient-to-b from-sky-300 via-indigo-50 to-slate-100 p-4 flex flex-col justify-between transition-colors duration-700 overflow-hidden';
+                }
+            }
+
+            return baseEnvDrift + state.weatherSpike;
+        }
+
+        /**
+         * UPDATE VISUAL KARAKTER & UI
+         */
+        function updateVisuals(netRatePerSec) {
+            // 1. Jam & Progress Bar
+            const totalMinutes = Math.floor(state.gameMinutes);
+            const hour = GAME_CONFIG.START_HOUR + Math.floor(totalMinutes / 60);
+            const minute = totalMinutes % 60;
+            const formattedClock = `${String(Math.min(15, hour)).padStart(2, '0')}:${String(hour >= 15 ? 0 : minute).padStart(2, '0')}`;
+            el.uiClock.textContent = formattedClock;
+            el.uiTimeBar.style.width = `${Math.min(100, (state.gameMinutes / 240) * 100)}%`;
+
+            // 2. Skor, Hari, Sensitivitas
+            const { tempSensitivity } = getDayModifiers(state.day);
+            el.uiDay.textContent = state.day;
+            el.uiScore.textContent = Math.floor(state.score);
+            el.uiSensitivity.textContent = `${tempSensitivity.toFixed(1)}x ${state.day >= 4 ? '🔥' : state.day >= 2 ? '⚡' : ''}`;
+
+            // 3. Termometer
+            el.uiTempValue.textContent = `${state.temp.toFixed(1)}°C`;
+            const fillPct = ((state.temp - GAME_CONFIG.MIN_TEMP) / (GAME_CONFIG.MAX_TEMP - GAME_CONFIG.MIN_TEMP)) * 100;
+            el.uiTempFill.style.height = `${Math.max(4, Math.min(100, fillPct))}%`;
+
+            // 4. Laju Perubahan Suhu
+            const sign = netRatePerSec > 0.05 ? '+' : '';
+            el.uiNetRate.textContent = Math.abs(netRatePerSec) < 0.08 
+                ? 'Stabil (0.0°/dtk)' 
+                : `${sign}${netRatePerSec.toFixed(1)}°/dtk`;
+            el.uiNetRate.className = netRatePerSec > 0.3 
+                ? 'font-bold text-rose-400' 
+                : netRatePerSec < -0.3 
+                    ? 'font-bold text-sky-300' 
+                    : 'font-bold text-emerald-300';
+
+            // 5. Stamina Kenyamanan
+            const comfortInt = Math.max(0, Math.ceil(state.comfort));
+            el.uiComfortText.textContent = `${comfortInt}%`;
+            el.uiComfortBar.style.width = `${comfortInt}%`;
+            if (comfortInt > 50) {
+                el.uiComfortBar.className = 'bg-emerald-500 h-full transition-all duration-150';
+                el.uiComfortText.className = 'text-emerald-600';
+            } else if (comfortInt > 25) {
+                el.uiComfortBar.className = 'bg-amber-500 h-full transition-all duration-150';
+                el.uiComfortText.className = 'text-amber-600';
+            } else {
+                el.uiComfortBar.className = 'bg-rose-600 h-full transition-all duration-150';
+                el.uiComfortText.className = 'text-rose-600';
+            }
+
+            // 6. Kondisi Karakter Berdasarkan Suhu
+            const t = state.temp;
+            el.dangerOverlay.className = 'pointer-events-none absolute inset-0 z-20 transition-all duration-300';
+
+            if (t < GAME_CONFIG.COMFORT_MIN) {
+                // KEDINGINAN
+                const isCritical = t <= 17.5;
+                el.uiTempValue.className = 'text-xl sm:text-2xl font-bold text-blue-600 mb-2';
+                el.uiTempFill.className = 'w-full bg-blue-500 rounded-full transition-all duration-100';
+                el.charHead.setAttribute('fill', isCritical ? '#93C5FD' : '#DBEAFE');
+                el.charAura.setAttribute('fill', 'rgba(59, 130, 246, 0.22)');
+                el.cheekLeft.setAttribute('fill', '#60A5FA');
+                el.cheekRight.setAttribute('fill', '#60A5FA');
+                el.charContainer.className = 'relative w-32 h-32 sm:w-36 sm:h-36 char-shiver';
+                el.fxCold.classList.remove('hidden');
+                el.fxSweat.classList.add('hidden');
+
+                if (isCritical) {
+                    el.charBubble.textContent = '🥶 BEKU! Matikan AC / Nyalakan Heater!';
+                    el.charBubble.className = 'mb-2 bg-blue-600 text-white border-2 border-slate-900 px-3 py-1 rounded-2xl text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap';
+                    el.eyesNormal.classList.add('hidden');
+                    el.eyesStressed.classList.remove('hidden');
+                    el.charMouth.setAttribute('d', 'M66 98 Q73 92 80 98 Q87 92 94 98'); // Mulut menggigil
+                    el.dangerOverlay.classList.add('danger-vignette-cold');
+                } else {
+                    el.charBubble.textContent = '🧥 Brrr... Mulai kedinginan nih';
+                    el.charBubble.className = 'mb-2 bg-sky-100 text-sky-900 border-2 border-sky-500 px-3 py-1 rounded-2xl text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap';
+                    el.eyesNormal.classList.remove('hidden');
+                    el.eyesStressed.classList.add('hidden');
+                    el.charMouth.setAttribute('d', 'M68 98 Q80 90 92 98');
+                }
+
+            } else if (t > GAME_CONFIG.COMFORT_MAX) {
+                // KEPANASAN
+                const isCritical = t >= 33.5;
+                el.uiTempValue.className = 'text-xl sm:text-2xl font-bold text-rose-600 mb-2';
+                el.uiTempFill.className = 'w-full bg-rose-500 rounded-full transition-all duration-100';
+                el.charHead.setAttribute('fill', isCritical ? '#FCA5A5' : '#FDBA74');
+                el.charAura.setAttribute('fill', 'rgba(239, 68, 68, 0.22)');
+                el.cheekLeft.setAttribute('fill', '#EF4444');
+                el.cheekRight.setAttribute('fill', '#EF4444');
+                el.charContainer.className = 'relative w-32 h-32 sm:w-36 sm:h-36 char-pant';
+                el.fxSweat.classList.remove('hidden');
+                el.fxCold.classList.add('hidden');
+
+                if (isCritical) {
+                    el.charBubble.textContent = '🥵 OVERHEAT! Dinginin sekarang!';
+                    el.charBubble.className = 'mb-2 bg-rose-600 text-white border-2 border-slate-900 px-3 py-1 rounded-2xl text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap';
+                    el.eyesNormal.classList.add('hidden');
+                    el.eyesStressed.classList.remove('hidden');
+                    el.charMouth.setAttribute('d', 'M68 98 Q80 86 92 98');
+                    el.dangerOverlay.classList.add('danger-vignette-hot');
+                } else {
+                    el.charBubble.textContent = '💦 Gerah banget... Butuh angin!';
+                    el.charBubble.className = 'mb-2 bg-amber-100 text-amber-900 border-2 border-amber-500 px-3 py-1 rounded-2xl text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap';
+                    el.eyesNormal.classList.remove('hidden');
+                    el.eyesStressed.classList.add('hidden');
+                    el.charMouth.setAttribute('d', 'M68 96 Q80 90 92 96');
+                }
+
+            } else {
+                // ZONA NYAMAN (22°C - 26°C)
+                el.uiTempValue.className = 'text-xl sm:text-2xl font-bold text-emerald-600 mb-2';
+                el.uiTempFill.className = 'w-full bg-emerald-500 rounded-full transition-all duration-100';
+                el.charHead.setAttribute('fill', '#FDE68A');
+                el.charAura.setAttribute('fill', 'rgba(16, 185, 129, 0.18)');
+                el.cheekLeft.setAttribute('fill', '#F87171');
+                el.cheekRight.setAttribute('fill', '#F87171');
+                el.charContainer.className = 'relative w-32 h-32 sm:w-36 sm:h-36 char-idle';
+                el.fxSweat.classList.add('hidden');
+                el.fxCold.classList.add('hidden');
+                el.eyesNormal.classList.remove('hidden');
+                el.eyesStressed.classList.add('hidden');
+                el.charMouth.setAttribute('d', 'M68 92 Q80 104 92 92');
+                el.charBubble.textContent = '😌 Adem & nyaman banget!';
+                el.charBubble.className = 'mb-2 bg-emerald-100 text-emerald-900 border-2 border-emerald-500 px-3 py-1 rounded-2xl text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap';
+            }
+        }
+
+        /**
+         * LOOP UTAMA PERMAINAN
+         */
+        let lastTimestamp = 0;
+
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.1, (timestamp - lastTimestamp) / 1000); // Delta time dalam detik
+            lastTimestamp = timestamp;
+
+            if (state.status === 'PLAYING') {
+                const { timeSpeed, tempSensitivity } = getDayModifiers(state.day);
+
+                // 1. Majukan Waktu (11:00 -> 15:00 = 240 menit game)
+                state.gameMinutes += timeSpeed * dt;
+
+                // 2. Update Cooldown Tombol Instan
+                if (state.iceCooldown > 0) {
+                    state.iceCooldown = Math.max(0, state.iceCooldown - dt);
+                }
+                if (state.warmCooldown > 0) {
+                    state.warmCooldown = Math.max(0, state.warmCooldown - dt);
+                }
+                updateToolUI();
+
+                // 3. Hitung Perubahan Suhu (Cuaca + Alat Aktif) * Sensitivitas Harian
+                const envRate = evaluateWeather(dt);
+                let toolRate = 0;
+                if (state.fanOn) toolRate -= 1.65;
+                if (state.acOn) toolRate -= 3.6;
+                if (state.heaterOn) toolRate += 2.7;
+
+                const netRatePerSec = (envRate + toolRate) * tempSensitivity;
+                state.temp = Math.max(GAME_CONFIG.MIN_TEMP, Math.min(GAME_CONFIG.MAX_TEMP, state.temp + netRatePerSec * dt));
+
+                // 4. Evaluasi Zona Kenyamanan & Skor
+                const inComfortZone = state.temp >= GAME_CONFIG.COMFORT_MIN && state.temp <= GAME_CONFIG.COMFORT_MAX;
+                if (inComfortZone) {
+                    state.score += (25 * state.day) * dt;
+                    state.comfort = Math.min(100, state.comfort + 4.5 * dt);
+                } else {
+                    // Semakin jauh dari zona nyaman, kenyamanan berkurang makin cepat
+                    const dist = state.temp < GAME_CONFIG.COMFORT_MIN 
+                        ? (GAME_CONFIG.COMFORT_MIN - state.temp) 
+                        : (state.temp - GAME_CONFIG.COMFORT_MAX);
+                    state.comfort -= (4.5 + dist * 1.4) * dt;
+
+                    // Bunyi peringatan kritis
+                    if (state.temp <= 17.5 || state.temp >= 33.5) {
+                        state.warningTimer -= dt;
+                        if (state.warningTimer <= 0) {
+                            sfx.warningBeep();
+                            state.warningTimer = 0.55;
+                        }
+                    }
+                }
+
+                updateVisuals(netRatePerSec);
+
+                // 5. Cek Kondisi Kalah (Suhu Ekstrem atau Stamina Kenyamanan Habis)
+                if (state.temp <= GAME_CONFIG.CRITICAL_COLD) {
+                    triggerGameOver('Hipotermia! Suhu tubuh anjlok di bawah 14°C karena terlalu dingin.');
+                } else if (state.temp >= GAME_CONFIG.CRITICAL_HOT) {
+                    triggerGameOver('Heatstroke! Suhu tubuh tembus 38°C karena kepanasan.');
+                } else if (state.comfort <= 0) {
+                    triggerGameOver('Kenyamanan habis! Terlalu lama membiarkan suhu di luar zona nyaman.');
+                } else if (state.gameMinutes >= 240) {
+                    // 6. Berhasil melewati jam 15:00!
+                    triggerDayComplete();
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * TRANSISI STATE GAME (Start, Next Day, Game Over)
+         */
+        function startDay(dayNum, resetScore = false) {
+            state.day = dayNum;
+            if (resetScore) state.score = 0;
+            state.gameMinutes = 0;
+            state.temp = 24.0;
+            state.comfort = 100;
+            state.fanOn = false;
+            state.acOn = false;
+            state.heaterOn = false;
+            state.iceCooldown = 0;
+            state.warmCooldown = 0;
+            state.weatherSpike = 0;
+            state.spikeTimer = 1.5;
+            state.status = 'PLAYING';
+
+            el.modalOverlay.classList.add('hidden');
+            updateToolUI();
+            updateVisuals(0);
+        }
+
+        function triggerDayComplete() {
+            state.status = 'DAY_CLEAR';
+            const dayBonus = state.day * 250;
+            state.score += dayBonus;
+            sfx.dayComplete();
+
+            const nextDay = state.day + 1;
+            const { tempSensitivity } = getDayModifiers(nextDay);
+
+            el.modalEmoji.textContent = '🎉';
+            el.modalTitle.textContent = `Hari ${state.day} Selesai!`;
+            el.modalDesc.innerHTML = `Mantap! Berhasil bertahan sampai jam <strong>15:00</strong> (+${dayBonus} Bonus Skor).<br><br>Bersiap untuk <strong>Hari ${nextDay}</strong>: Waktu makin ngebut dan sensitivitas suhu naik menjadi <span class="text-rose-600 font-bold">${tempSensitivity.toFixed(1)}x</span>!`;
+            
+            el.modalStats.classList.remove('hidden');
+            el.statDay.textContent = `Hari ${state.day}`;
+            el.statScore.textContent = Math.floor(state.score);
+
+            el.modalActionBtn.textContent = `Lanjut ke Hari ${nextDay} ⚡`;
+            el.modalActionBtn.className = 'game-btn w-full py-3.5 px-6 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-lg rounded-2xl border-2 border-emerald-700 shadow-[0_4px_0_#047857]';
+            el.modalOverlay.classList.remove('hidden');
+        }
+
+        function triggerGameOver(reason) {
+            state.status = 'GAMEOVER';
+            sfx.gameOver();
+
+            el.modalEmoji.textContent = state.temp <= 20 ? '🥶' : '🥵';
+            el.modalTitle.textContent = 'Tumbang!';
+            el.modalDesc.textContent = reason;
+
+            el.modalStats.classList.remove('hidden');
+            el.statDay.textContent = `Hari ${state.day}`;
+            el.statScore.textContent = Math.floor(state.score);
+
+            el.modalActionBtn.textContent = 'Main Lagi dari Hari 1 🔄';
+            el.modalActionBtn.className = 'game-btn w-full py-3.5 px-6 bg-rose-500 hover:bg-rose-400 text-white font-bold text-lg rounded-2xl border-2 border-rose-700 shadow-[0_4px_0_#be123c]';
+            el.modalOverlay.classList.remove('hidden');
+        }
+
+        /**
+         * EVENT LISTENERS
+         */
+        el.btnFan.addEventListener('click', toggleFan);
+        el.btnAc.addEventListener('click', toggleAc);
+        el.btnHeater.addEventListener('click', toggleHeater);
+        el.btnIce.addEventListener('click', useIce);
+        el.btnWarm.addEventListener('click', useWarmWater);
+        el.btnOffAll.addEventListener('click', turnOffAllTools);
+
+        el.btnMute.addEventListener('click', () => {
+            sfx.muted = !sfx.muted;
+            el.btnMute.textContent = sfx.muted ? '🔇' : '🔊';
+        });
+
+        el.modalActionBtn.addEventListener('click', () => {
+            sfx.init();
+            if (state.status === 'DAY_CLEAR') {
+                startDay(state.day + 1, false);
+            } else {
+                startDay(1, true);
+            }
+        });
+
+        // Mulai loop animasi saat halaman dimuat
+        window.onload = function () {
+            updateToolUI();
+            updateVisuals(0);
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
